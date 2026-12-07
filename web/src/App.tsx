@@ -20,7 +20,6 @@ import { ConnectorSetupView } from './ConnectorSetupView'
 const AppDetail = lazy(() => import('./AppDetail').then(m => ({ default: m.AppDetail })))
 const PublishView = lazy(() => import('./PublishView').then(m => ({ default: m.PublishView })))
 const PayoutsView = lazy(() => import('./PayoutsView').then(m => ({ default: m.PayoutsView })))
-const SubscriptionView = lazy(() => import('./SubscriptionView').then(m => ({ default: m.SubscriptionView })))
 const ServicesView = lazy(() => import('./ServicesView').then(m => ({ default: m.ServicesView })))
 const AdminView = lazy(() => import('./AdminView').then(m => ({ default: m.AdminView })))
 const ProfileView = lazy(() => import('./ProfileView').then(m => ({ default: m.ProfileView })))
@@ -314,7 +313,6 @@ export default function App() {
           )}
           {view === 'payouts' && <PayoutsView getToken={() => pro.auth.token} />}
           {view === 'directory' && <DirectoryView getToken={() => pro.auth.token} />}
-          {view === 'subscription' && <SubscriptionView />}
           {view === 'services' && <ServicesView getToken={() => pro.auth.token} />}
           {view === 'admin' && isAdmin && <AdminView getToken={() => pro.auth.token} />}
           {view === 'profile' && <ProfileView user={user} />}

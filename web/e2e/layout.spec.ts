@@ -50,7 +50,6 @@ const ROUTES: { hash: string; ready: (page: Page) => ReturnType<Page['getByText'
   { hash: '#/apps/stash/settings/danger', ready: (p) => p.getByText('Danger Zone') },
   { hash: '#/publish', ready: (p) => p.getByText(/real-time telematics ingestion/) },
   { hash: '#/payouts', ready: (p) => p.getByText(LONG_APP) },
-  { hash: '#/subscription', ready: (p) => p.getByRole('main') },
   { hash: '#/services', ready: (p) => p.getByText(USER.login) },
   { hash: '#/profile', ready: (p) => p.getByText(/GitHub rate-limited the history walk/) },
   { hash: '#/ui-library', ready: (p) => p.getByRole('main') },

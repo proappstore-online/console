@@ -64,9 +64,13 @@ describe('parseHash', () => {
   })
 
   it('parses known top-level views', () => {
-    for (const v of ['publish', 'payouts', 'subscription', 'services', 'admin', 'profile', 'ui-library', 'provision', 'directory'] as const) {
+    for (const v of ['publish', 'payouts', 'services', 'admin', 'profile', 'ui-library', 'provision', 'directory'] as const) {
       expect(parseHash(`#/${v}`)).toEqual({ view: v, param: null, tab: null, settingsTab: null })
     }
+  })
+
+  it('falls back to dashboard for the retired subscription view', () => {
+    expect(parseHash('#/subscription')).toEqual({ view: 'dashboard', param: null, tab: null, settingsTab: null })
   })
 
   it('falls back to dashboard for unknown routes', () => {

@@ -72,7 +72,6 @@ const TAB_ICONS: Record<View, ReactNode> = {
   promoter: <Icon><path d="m3 10 15-6v16l-15-6v-4Z" /><path d="m7 16 1 5h4l-2-4M21 9v6" /></Icon>,
   publish: <Icon><path d="M12 19V6" /><path d="m5 12 7-7 7 7" /></Icon>,
   payouts: <Icon><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></Icon>,
-  subscription: <Icon><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></Icon>,
   services: <Icon><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></Icon>,
   'ui-library': <Icon><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 13 9 5 9-5" /></Icon>,
   admin: <Icon d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />,
@@ -87,7 +86,6 @@ const TABS: { key: View; label: string }[] = [
   { key: 'promoter', label: 'Promoters' },
   { key: 'publish', label: 'Publish' },
   { key: 'payouts', label: 'Payouts' },
-  { key: 'subscription', label: 'Subscription' },
   { key: 'services', label: 'Services' },
   { key: 'ui-library', label: 'UI Library' },
 ]
