@@ -34,7 +34,6 @@ export function SubscriptionView() {
 
   const isPro = sub?.status === 'active'
   const monthly = pricing?.proMonthly
-  const dollars = monthly?.dollars ?? 5
 
   return (
     <div className="space-y-8">
@@ -67,7 +66,7 @@ export function SubscriptionView() {
           <div className="space-y-4">
             <p className="text-sm text-[var(--muted)]">
               {monthly
-                ? `One subscription unlocks every Pro app on the platform — $${dollars}/mo, cancel anytime.`
+                ? 'Subscriptions are being retired. ProAppStore apps are free to use; the platform only takes a 10% fee on transactions.'
                 : "Pro subscriptions aren't configured on this platform yet. Check back soon."}
             </p>
             <button
@@ -82,7 +81,7 @@ export function SubscriptionView() {
               }}
               className="rounded-xl bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-white shadow-lg hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {monthly ? `Upgrade to Pro — $${dollars}/mo` : 'Upgrade unavailable'}
+              {monthly ? 'Upgrade to Pro' : 'Upgrade unavailable'}
             </button>
           </div>
         )}
