@@ -33,12 +33,16 @@ Talks to the PAS API (`api.proappstore.online`) and the agent-teams worker
 
 ## Develop
 
+CI pins **Node 22** and **pnpm 10.30.3** (`packageManager` in `package.json`); `.nvmrc`
+selects Node 22 locally for reproducibility. `engines` (`>=22`) is only a minimum.
+
 ```bash
-pnpm install
-pnpm dev              # local dev server
-pnpm build            # production build → web/dist/
-npx tsc -b            # typecheck — vite does NOT typecheck, run this
-npx playwright test   # e2e (web/e2e/*.spec.ts)
+pnpm install --frozen-lockfile
+pnpm dev                          # local dev server
+pnpm build                        # production build → web/dist/
+pnpm typecheck                    # tsc -b — vite does NOT typecheck, run this
+pnpm --filter @console/web test   # Vitest unit/component tests (root `pnpm test` only typechecks)
+pnpm --filter @console/web test:e2e   # Playwright e2e (web/e2e/*.spec.ts)
 ```
 
 ## Deploy
