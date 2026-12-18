@@ -50,6 +50,8 @@ pnpm --filter @console/web test:e2e   # Playwright (web/e2e/*.spec.ts): public p
 For the isolated platform#555 client handoff, see [candidate build contract](docs/candidate.md).
 
 Push to `main` → auto-deploys via **Cloudflare Pages**. No manual deploys.
+Playwright (`pw.yml`) runs only for pushes touching `web/**` or `.github/workflows/pw.yml`, or via
+manual dispatch — not on docs-only pushes.
 
 ## Notes
 

@@ -35,5 +35,6 @@ flows are not covered).
 
 Commit directly to `main` and push. Do not run `git checkout -b`, `git switch -c`, or `gh pr create`.
 If you find yourself on a non-`main` branch, stop and report it. A push to `main` deploys the console
-to production through Cloudflare Pages, and `.github/workflows/pw.yml` then runs the Playwright smoke
-tests against production.
+to production through Cloudflare Pages. `.github/workflows/pw.yml` runs Playwright only for pushes that
+touch `web/**` or `.github/workflows/pw.yml` itself, or via manual `workflow_dispatch`. A docs-only push
+(e.g. `CLAUDE.md`, `README.md`) does not trigger it; do not report Playwright as passed for such a release.
