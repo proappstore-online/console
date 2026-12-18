@@ -158,6 +158,8 @@ export function AppLogs({ appId, getToken }: Props) {
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** A failed Load more: the loaded rows and cursor stay, so the owner can retry the same page. */
+  const [appendError, setAppendError] = useState<string | null>(null)
   const requestVersion = useRef(0)
   const [selected, setSelected] = useState<AppLog | null>(null)
   const [build, setBuild] = useState<{ build: unknown; ts: number | null } | null>(null)
@@ -177,12 +179,12 @@ export function AppLogs({ appId, getToken }: Props) {
     const version = ++requestVersion.current
     const token = getToken()
     if (!token) {
-      setLogs([]); setGroups([]); setNextCursor(null); setLoading(false)
+      setLogs([]); setGroups([]); setNextCursor(null); setLoading(false); setLoadingMore(false); setAppendError(null); setSelected(null)
       setError('Sign in to inspect owner-only app logs.')
       return
     }
-    if (append) setLoadingMore(true)
-    else { setLoading(true); setError(null); setLogs([]); setGroups([]); setNextCursor(null); setSelected(null) }
+    if (append) { setLoadingMore(true); setAppendError(null) }
+    else { setLoading(true); setLoadingMore(false); setError(null); setAppendError(null); setLogs([]); setGroups([]); setNextCursor(null); setSelected(null) }
     try {
       const effective = { ...next, since, limit: 50 }
       const [page, grouped] = await Promise.all([
@@ -195,7 +197,11 @@ export function AppLogs({ appId, getToken }: Props) {
       if (grouped) setGroups(grouped.groups)
     } catch (e) {
       if (version !== requestVersion.current) return
-      if (!append) setLogs([])
+      // Only a transient append failure keeps the rows; an initial load, or an
+      // auth failure on any request, must not leave owner-only rows visible.
+      const authFailure = e instanceof ApiError && (e.status === 401 || e.status === 403)
+      if (append && !authFailure) { setAppendError(errorMessage(e)); return }
+      setLogs([]); setGroups([]); setNextCursor(null); setSelected(null)
       setError(errorMessage(e))
     } finally {
       if (version !== requestVersion.current) return
@@ -332,6 +338,7 @@ export function AppLogs({ appId, getToken }: Props) {
                     ]} />
                 </div>
               )}
+              {appendError && <p role="alert" className="border-t border-[var(--line)] p-3 text-sm text-[var(--error)]">{appendError}</p>}
               {nextCursor && <div className="border-t border-[var(--line)] p-3"><button aria-label={loadingMore ? 'Loading…' : 'Load more'} type="button" onClick={more} disabled={loadingMore} className="rounded-lg border border-[var(--line-strong)] px-3 py-2 text-sm text-[var(--ink)] disabled:opacity-50">{loadingMore ? 'Loading…' : 'Load more'}</button></div>}
             </div>
             <aside className="min-w-0 space-y-4 wrap-break-word">

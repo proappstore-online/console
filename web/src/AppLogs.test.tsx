@@ -416,3 +416,104 @@ describe('AppLogs', () => {
     })
   })
 })
+
+describe('AppLogs — pagination errors', () => {
+  const page1 = { logs: [{ ...entry, message: 'Synthetic first row' }], nextCursor: 'cur-1' }
+  const page2 = { logs: [{ ...entry, ts: entry.ts - 5, message: 'Synthetic second row' }], nextCursor: null }
+
+  /** Routes by URL pathname so health/build/groups calls never consume the log page counters. */
+  function route(onLogs: (u: URL) => Promise<Response> | Response) {
+    return vi.fn((url: string) => {
+      const u = new URL(url)
+      if (u.pathname.endsWith('/logs/build')) return Promise.resolve(response({ build: null }))
+      if (u.pathname.endsWith('/telemetry/health')) return Promise.resolve(response(telemetryHealth()))
+      if (u.pathname.endsWith('/groups')) return Promise.resolve(response({ groups: [] }))
+      return Promise.resolve(onLogs(u))
+    })
+  }
+
+  it.each([['503 response', () => response({ error: 'down' }, 503)], ['network rejection', () => Promise.reject(new TypeError('offline'))]])(
+    'keeps loaded rows and the same-cursor retry after a %s, then appends once and clears the error', async (_name, fail) => {
+      let appendCalls = 0
+      const cursors: Array<string | null> = []
+      const fetchMock = route((u) => {
+        cursors.push(u.searchParams.get('cursor'))
+        if (!u.searchParams.has('cursor')) return response(page1)
+        appendCalls += 1
+        return appendCalls === 1 ? (fail() as Promise<Response>) : response(page2)
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      render(<AppLogs appId="chess-clubs" getToken={() => 'tok'} />)
+      await screen.findByText('Synthetic first row')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
+      await screen.findByRole('alert')
+      expect(screen.getByText('Synthetic first row')).toBeTruthy()
+      const retry = screen.getByRole('button', { name: 'Load more' }) as HTMLButtonElement
+      expect(retry.disabled).toBe(false)
+
+      fireEvent.click(retry)
+      await screen.findByText('Synthetic second row')
+      expect(screen.getAllByText('Synthetic first row')).toHaveLength(1)
+      expect(screen.getAllByText('Synthetic second row')).toHaveLength(1)
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(cursors.filter(Boolean)).toEqual(['cur-1', 'cur-1'])
+      expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
+    })
+
+  it('does not keep owner-only rows visible when an append is denied', async () => {
+    vi.stubGlobal('fetch', route((u) => u.searchParams.has('cursor') ? response({ error: 'forbidden' }, 403) : response(page1)))
+    render(<AppLogs appId="chess-clubs" getToken={() => 'tok'} />)
+    await screen.findByText('Synthetic first row')
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    await screen.findByRole('alert')
+    expect(screen.getByRole('alert').textContent).toContain('only to this app’s owner')
+    expect(screen.queryByText('Synthetic first row')).toBeNull()
+  })
+
+  it('a deferred old append cannot repopulate the previous app after a switch', async () => {
+    let releaseOld: (r: Response) => void = () => {}
+    const fetchMock = route((u) => {
+      if (u.pathname.includes('/apps/first/')) {
+        if (u.searchParams.has('cursor')) return new Promise<Response>((resolve) => { releaseOld = resolve })
+        return response(page1)
+      }
+      return response({ logs: [{ ...entry, message: 'Synthetic other app row' }], nextCursor: null })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const view = render(<AppLogs appId="first" getToken={() => 'tok'} />)
+    await screen.findByText('Synthetic first row')
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => c[0].includes('cursor='))).toBe(true))
+
+    view.rerender(<AppLogs appId="other" getToken={() => 'tok'} />)
+    await screen.findByText('Synthetic other app row')
+    releaseOld(response({ logs: [{ ...entry, message: 'Synthetic stale append row' }], nextCursor: null }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.queryByText('Synthetic stale append row')).toBeNull()
+    expect(screen.queryByText('Synthetic first row')).toBeNull()
+    expect(screen.getByText('Synthetic other app row')).toBeTruthy()
+  })
+
+  it('a deferred old append cannot repopulate after a filter switch', async () => {
+    let releaseOld: (r: Response) => void = () => {}
+    const fetchMock = route((u) => {
+      if (u.searchParams.has('cursor')) return new Promise<Response>((resolve) => { releaseOld = resolve })
+      if (u.searchParams.get('category') === 'other.cat') return response({ logs: [{ ...entry, message: 'Synthetic filtered row' }], nextCursor: null })
+      return response(page1)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<AppLogs appId="chess-clubs" getToken={() => 'tok'} />)
+    await screen.findByText('Synthetic first row')
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => c[0].includes('cursor='))).toBe(true))
+
+    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'other.cat' } })
+    fireEvent.submit(screen.getByRole('form', { name: 'Log filters' }))
+    await screen.findByText('Synthetic filtered row')
+    releaseOld(response({ logs: [{ ...entry, message: 'Synthetic stale append row' }], nextCursor: null }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.queryByText('Synthetic stale append row')).toBeNull()
+    expect(screen.getByText('Synthetic filtered row')).toBeTruthy()
+  })
+})
