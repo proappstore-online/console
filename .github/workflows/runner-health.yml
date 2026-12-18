@@ -48,10 +48,17 @@ jobs:
           echo "PASS: user=${actual_user} uid=${actual_uid}"
 
           echo "=== Non-admin group membership ==="
-          if id -Gn | tr ' ' '\n' | grep -qx "admin"; then
-            echo "FAIL: user is a member of the 'admin' group"
+          groups="$(id -Gn)"
+          if [ -z "${groups}" ]; then
+            echo "FAIL: group query returned no groups"
             exit 1
           fi
+          case " ${groups} " in
+            *" admin "*)
+              echo "FAIL: user is a member of the 'admin' group"
+              exit 1
+              ;;
+          esac
           echo "PASS: user is not a member of admin group"
 
       - name: Permission isolation – /Users/serge not readable
@@ -102,16 +109,20 @@ jobs:
         run: |
           echo "=== Tool versions (pre-installed only) ==="
           if command -v node >/dev/null 2>&1; then
-            echo "node: $(node --version)"
+            version="$(node --version)"
+            echo "node: ${version}"
           fi
           if command -v git >/dev/null 2>&1; then
-            echo "git: $(git --version)"
+            version="$(git --version)"
+            echo "git: ${version}"
           fi
           if command -v jq >/dev/null 2>&1; then
-            echo "jq: $(jq --version)"
+            version="$(jq --version)"
+            echo "jq: ${version}"
           fi
           if command -v python3 >/dev/null 2>&1; then
-            echo "python3: $(python3 --version)"
+            version="$(python3 --version)"
+            echo "python3: ${version}"
           fi
           if command -v pnpm >/dev/null 2>&1; then
             echo "pnpm: $(command -v pnpm)"
