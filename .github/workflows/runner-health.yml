@@ -79,7 +79,7 @@ jobs:
         shell: bash
         run: |
           echo "=== PAGS/session token not readable ==="
-          pags_session="/Users/serge/.config/pags/session"
+          pags_session="/Users/serge/.config/proagentstore/session.json"
           if [ -r "${pags_session}" ]; then
             echo "FAIL: ${pags_session} is readable by ci"
             exit 1
