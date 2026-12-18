@@ -853,6 +853,107 @@ describe('OperatorView — metric time series (#240)', () => {
     expect(onReauth).toHaveBeenCalledOnce()
   })
 
+  // Out-of-order responses (#33): every metrics read is held until the test settles it.
+  describe('out-of-order responses', () => {
+    type Held = { from: string; grain: string; settle: (status: number, body: unknown) => Promise<void> }
+    const openDeferred = async (onReauth?: () => void) => {
+      const fetchMock = serve({ ...baseline, contract: STASH })
+      const passthrough = globalThis.fetch
+      const held: Held[] = []
+      vi.stubGlobal('fetch', (raw: string, init?: RequestInit) => {
+        const url = new URL(raw)
+        if (!url.pathname.endsWith('/operator/metrics/growth')) return passthrough(raw, init)
+        return new Promise<Response>((resolve) => {
+          held.push({
+            from: url.searchParams.get('from')!, grain: url.searchParams.get('grain')!,
+            settle: (status, body) => act(async () => { resolve(Response.json(body, { status })) }),
+          })
+        })
+      })
+      render(<OperatorView appId="stash" appName="Stash" getToken={() => 'tok'} onReauth={onReauth} />)
+      const panel = (await screen.findByText('Sign-ups', { selector: 'h4' })).closest('section')!
+      await waitFor(() => expect(held).toHaveLength(1))
+      const requestFor = (days: number) => held.filter((h) => h.from === rangeFor(days).from).at(-1)!
+      return { fetchMock, panel, held, requestFor }
+    }
+    const withTotal = (summary: number) => ({ ...growthData, measures: [{ ...growthData.measures[0]!, summary }] })
+    const flush = () => act(async () => { await Promise.resolve() })
+
+    it('ignores an older success that arrives after the newest success', async () => {
+      const { panel, requestFor } = await openDeferred()
+      await requestFor(30).settle(200, growthData)
+      await within(panel).findByText('1,234')
+      fireEvent.click(within(panel).getByRole('button', { name: 'Last 90 days' }))
+      fireEvent.click(within(panel).getByRole('button', { name: 'Last 7 days' }))
+      await waitFor(() => expect(requestFor(7)).toBeTruthy())
+      await requestFor(7).settle(200, withTotal(777))
+      await within(panel).findByText('777')
+      expect(panel.getAttribute('aria-busy')).toBe('false')
+      await requestFor(90).settle(200, withTotal(9090))
+      await flush()
+      expect(within(panel).getByText('777')).toBeTruthy()
+      expect(within(panel).queryByText('9,090')).toBeNull()
+      expect(within(panel).getByText('777').closest('.opacity-50')).toBeNull()
+      expect(panel.getAttribute('aria-busy')).toBe('false')
+    })
+
+    it('ignores an older 403 after the newest success: no alert, no false re-sign-in', async () => {
+      const onReauth = vi.fn()
+      const { panel, requestFor } = await openDeferred(onReauth)
+      await requestFor(30).settle(200, growthData)
+      await within(panel).findByText('1,234')
+      fireEvent.click(within(panel).getByRole('button', { name: 'Last 90 days' }))
+      fireEvent.click(within(panel).getByRole('button', { name: 'Last 7 days' }))
+      await waitFor(() => expect(requestFor(7)).toBeTruthy())
+      await requestFor(7).settle(200, withTotal(777))
+      await within(panel).findByText('777')
+      await requestFor(90).settle(403, { error: 'step_up_required' })
+      await flush()
+      expect(within(panel).queryByRole('alert')).toBeNull()
+      expect(within(panel).queryByRole('button', { name: 'Sign in again' })).toBeNull()
+      expect(within(panel).getByText('777')).toBeTruthy()
+      expect(onReauth).not.toHaveBeenCalled()
+    })
+
+    it('keeps aria-busy and the dimmed previous data when an older request settles while the newest is pending', async () => {
+      const { panel, requestFor } = await openDeferred()
+      await requestFor(30).settle(200, growthData)
+      await within(panel).findByText('1,234')
+      fireEvent.click(within(panel).getByRole('button', { name: 'Last 90 days' }))
+      fireEvent.click(within(panel).getByRole('button', { name: 'Last 7 days' }))
+      await waitFor(() => expect(requestFor(7)).toBeTruthy())
+      await requestFor(90).settle(500, { error: 'boom' }) // the older finalizer fires; the newest is still in flight
+      await flush()
+      expect(panel.getAttribute('aria-busy')).toBe('true')
+      expect(within(panel).queryByRole('alert')).toBeNull()
+      expect(within(panel).getByText('1,234').closest('.opacity-50')).toBeTruthy()
+      await requestFor(7).settle(200, withTotal(777))
+      await within(panel).findByText('777')
+      expect(panel.getAttribute('aria-busy')).toBe('false')
+      expect(within(panel).getByText('777').closest('.opacity-50')).toBeNull()
+    })
+
+    it('settles loading when the latest (only) response arrives', async () => {
+      const { panel, requestFor } = await openDeferred()
+      expect(panel.getAttribute('aria-busy')).toBe('true')
+      expect(within(panel).getByText('Loading...')).toBeTruthy()
+      await requestFor(30).settle(200, growthData)
+      await within(panel).findByText('1,234')
+      expect(panel.getAttribute('aria-busy')).toBe('false')
+    })
+
+    it('ignores a response that lands after the panel unmounts', async () => {
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { requestFor } = await openDeferred()
+      const pending = requestFor(30)
+      cleanup()
+      await pending.settle(200, growthData)
+      await flush()
+      expect(errors).not.toHaveBeenCalled()
+      errors.mockRestore()
+    })
+  })
+
   it('a second app (Parents Clubs) gets its own units, grain and one chart per measure from the same code', async () => {
     const fetchMock = serve({ ...baseline, app: { id: 'parents-clubs', createdAt: 1 }, contract: PARENTS_CLUBS }, { 'metrics:club_trends': { status: 200, body: trendsData } })
     render(<OperatorView appId="parents-clubs" appName="Parents Clubs" getToken={() => 'tok'} />)

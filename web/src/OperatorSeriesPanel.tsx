@@ -8,7 +8,7 @@
  * explained in place.
  */
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   fetchOperatorSeries, formatMeasure, operatorErrorMessage, needsReauth, SERIES_GRAINS,
   type OperatorResource, type OperatorSeriesData, type SeriesGrain,
@@ -43,23 +43,32 @@ export function OperatorSeriesPanel({ appId, resource, getToken, onReauth }: {
   const [error, setError] = useState<string | null>(null)
   const [reauth, setReauth] = useState(false)
 
-  const load = useCallback(async () => {
-    const token = getToken()
-    if (!token) { setError('Your session has expired. Sign in again.'); setLoading(false); return }
-    setLoading(true)
-    try {
-      setData(await fetchOperatorSeries(token, appId, resource.id, { ...rangeFor(days), grain }))
-      setError(null)
-      setReauth(false)
-    } catch (e) {
-      setError(operatorErrorMessage(e))
-      setReauth(needsReauth(e))
-    } finally {
-      setLoading(false)
-    }
-  }, [appId, resource.id, days, grain, getToken])
+  // Request identity: only the effect run that is still current may write state. The
+  // cleanup bumps the counter, so a dependency change (range, grain, app, resource,
+  // token source) or an unmount invalidates whatever is in flight. `data` is left
+  // alone when a request starts, so the previous render stays, dimmed, while it waits.
+  const requestId = useRef(0)
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    const myId = ++requestId.current
+    const isCurrent = () => requestId.current === myId
+    const token = getToken()
+    if (!token) { setError('Your session has expired. Sign in again.'); setLoading(false); return () => { requestId.current++ } }
+    setLoading(true)
+    fetchOperatorSeries(token, appId, resource.id, { ...rangeFor(days), grain })
+      .then((next) => {
+        if (!isCurrent()) return
+        setData(next)
+        setError(null)
+        setReauth(false)
+      }, (e) => {
+        if (!isCurrent()) return
+        setError(operatorErrorMessage(e))
+        setReauth(needsReauth(e))
+      })
+      .finally(() => { if (isCurrent()) setLoading(false) })
+    return () => { requestId.current++ }
+  }, [appId, resource.id, days, grain, getToken])
 
   // Defend against a partial body: no measures reads as no data, never a crash.
   const measures = Array.isArray(data?.measures) ? data.measures : []
