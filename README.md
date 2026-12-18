@@ -42,7 +42,7 @@ pnpm dev                          # local dev server
 pnpm build                        # production build → web/dist/
 pnpm typecheck                    # tsc -b — vite does NOT typecheck, run this
 pnpm --filter @console/web test   # Vitest unit/component tests (root `pnpm test` only typechecks)
-pnpm --filter @console/web test:e2e   # Playwright e2e (web/e2e/*.spec.ts)
+pnpm --filter @console/web test:e2e   # Playwright (web/e2e/*.spec.ts): public prod smoke + local synthetic flows
 ```
 
 ## Deploy

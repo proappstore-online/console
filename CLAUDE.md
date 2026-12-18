@@ -14,7 +14,7 @@ before writing or changing anything.
 ## Checks
 
 CI pins Node 22 and pnpm 10.30.3; `.nvmrc` selects Node 22 for reproducibility
-(`engines >=22` is only a minimum). On this machine use `/opt/homebrew/opt/node@22/bin`;
+(`engines >=22` is only a minimum). On `ivochkinama` use `/opt/homebrew/opt/node@22/bin`;
 Node 26 produces unrelated localStorage test failures. Run before committing:
 
 ```bash
@@ -25,7 +25,9 @@ pnpm build                                       # production build
 ```
 
 Root `pnpm test` only typechecks; run the web suite explicitly. E2E is the separate
-`pnpm --filter @console/web test:e2e` (Playwright; CI runs it against production).
+`pnpm --filter @console/web test:e2e` (Playwright: public smoke against production
+plus flows against the local build with a synthetic fake API; auth-gated production
+flows are not covered).
 
 ## Delivery mode
 
